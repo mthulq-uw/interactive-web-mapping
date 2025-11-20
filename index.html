@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>WA COVID-19 Vaccination Rates</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.5.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.5.0/mapbox-gl.js"></script>
+    <style>
+        h2, h3 {
+            margin: 10px;
+            font-size: 18px;
+        }
+        h3 {
+            font-size: 16px;
+        }
+        p {
+            margin: 10px;
+        }
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+        }
+        .map-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            background: rgba(255, 255, 255, 0.8);
+            border-style: solid;
+            border-width: 1px;
+            border-color: rgba(0, 0, 0, 0.2);
+            margin-left: 20px;
+            font-family: Arial, sans-serif;
+            overflow: auto;
+            border-radius: 3px;
+        }
+        #features {
+            top: 0;
+            height: 120px;
+            margin-top: 20px;
+            width: 250px;
+        }
+        #legend {
+            padding: 10px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            line-height: 18px;
+            height: 150px;
+            margin-bottom: 40px;
+            width: 150px;
+        }
+        .legend-key {
+            display: inline-block;
+            border-radius: 20%;
+            width: 10px;
+            height: 10px;
+            margin-right: 5px;
+        }
+        .mapboxgl-canvas-container.mapboxgl-interactive,
+        .mapboxgl-ctrl-group button.mapboxgl-ctrl-compass {
+            cursor: unset;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class='map-overlay' id='features'>
+        <h2>WA Vaccination Rate</h2>
+        <div id='text-description'>
+            <p>Hover over a county!</p>
+        </div>
+    </div>
+    <div class='map-overlay' id='legend'></div>
+    <script>
+        mapboxgl.accessToken = 'pk.eyJ1IjoibXRodWxxIiwiYSI6ImNtaTc2d2M1ZDA1dGgyanB3NjZvZjlrZ2oifQ.Pk6D_CPGpcz9uoQmOSiLAA';
+
+        const map = new mapboxgl.Map({
+            container: 'map', // container ID
+            style: 'mapbox://styles/mapbox/light-v10', // style URL
+            zoom: 6.5, // starting zoom
+            center: [-120.7401, 47.7511] // starting center
+        });
+
+        async function geojsonFetch() { 
+            // load data
+            let response = await fetch('assets/wa-covid-data-102521.geojson');
+            let waData = await response.json();
+
+            map.on('load', function loadingData() {
+                map.addSource('waData', {
+                    type: 'geojson',
+                    data: waData
+                });
+
+                map.addLayer({
+                    'id': 'waData-layer',
+                    'type': 'fill',
+                    'source': 'waData',
+                    'paint': {
+                        'fill-color': [
+                            'step',
+                            ['get', 'fullyVaxPer10k'],
+                            '#edf8e9',   // stop_output_0
+                            3000,          // stop_input_0
+                            '#c7e9c0',   // stop_output_1
+                            4000,          // stop_input_1
+                            '#a1d99b',   // stop_output_2
+                            5000,          // stop_input_2
+                            '#74c476',   // stop_output_3
+                            6000,         // stop_input_3
+                            '#31a354',   // stop_output_4
+                            7000,         // stop_input_4
+                            '#006d2c'    // stop_output_5
+                        ],
+                        'fill-outline-color': '#BBBBBB',
+                        'fill-opacity': 0.7,
+                    }
+                });
+
+                const layers = [
+                    '0-2999',
+                    '3000-3999',
+                    '4000-4999',
+                    '5000-5999',
+                    '6000-6999',
+                    '7000 and more'
+                ];
+                const colors = [
+                    '#edf8e970',
+                    '#c7e9c070',
+                    '#a1d99b70',
+                    '#74c47670',
+                    '#31a35470',
+                    '#006d2c70'
+                ];
+
+                const legend = document.getElementById('legend');
+                legend.innerHTML = "<b>Fully Vaccinated<br>(per 10k people)</b><br><br>";
+
+                layers.forEach((layer, i) => {
+                    const color = colors[i];
+                    const item = document.createElement('div');
+                    const key = document.createElement('span');
+                    key.className = 'legend-key';
+                    key.style.backgroundColor = color;
+
+                    const value = document.createElement('span');
+                    value.innerHTML = `${layer}`;
+                    item.appendChild(key);
+                    item.appendChild(value);
+                    legend.appendChild(item);
+                });
+
+                map.on('mousemove', ({point}) => {
+                    const county = map.queryRenderedFeatures(point, {
+                        layers: ['waData-layer']
+                    });
+                    document.getElementById('text-description').innerHTML = county.length ?
+                        `<h3>${county[0].properties.name}</h3><p><strong><em>${county[0].properties.fullyVaxPer10k}</strong> fully vaccinated per 10k</em></p>` :
+                        `<p>Hover over a county!</p>`;
+                });
+            });
+        }
+
+        geojsonFetch();
+    </script>
+</body>
+</html>
